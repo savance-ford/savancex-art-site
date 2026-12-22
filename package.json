@@ -18,21 +18,21 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",
-    "next": "16.3.1",
-    "react": "latest",
-    "react-dom": "latest",
+    "next": "16.5.3",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
     "stripe": "^22.6.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
-    "@types/node": "latest",
+    "@types/node": "26.2.0",
     "@types/pngjs": "^6.0.5",
-    "@types/react": "latest",
-    "@types/react-dom": "latest",
-    "eslint": "latest",
-    "eslint-config-next": "16.3.1",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
     "pixelmatch": "^7.2.0",
     "pngjs": "^7.0.0",
-    "typescript": "latest"
+    "typescript": "6.0.3"
   }
 }

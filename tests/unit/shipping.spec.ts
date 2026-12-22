@@ -15,6 +15,11 @@ import {
   SelectedShippingMethodUnavailableError,
 } from "@/lib/shipping/rates";
 import { parseCheckoutRequest } from "@/lib/stripe/checkout-types";
+import {
+  ambiguousStreet,
+  autofilledStreet,
+  sampleDestination,
+} from "../fixtures/shipping";
 
 const address = {
   name: "  Ada   Lovelace ",
@@ -42,16 +47,11 @@ test("normalizes a complete US address without merging address lines", () => {
   });
 });
 
-test("keeps the Creekwood street and unit separate through both API contracts", () => {
+test("keeps the street and unit separate through both API contracts", () => {
   const separatedAddress = {
     name: "Test Customer",
     email: "customer@example.com",
-    addressLine1: "4708 Creekwood Lane",
-    addressLine2: "308",
-    city: "Madison",
-    stateCode: "WI",
-    postalCode: "53704",
-    countryCode: "US",
+    ...sampleDestination,
   };
   const expectedAddress = normalizeShippingAddress(separatedAddress);
 
@@ -69,58 +69,44 @@ test("keeps the Creekwood street and unit separate through both API contracts", 
     }).shippingAddress,
   ).toEqual(expectedAddress);
   expect(normalizedAddressToJson(expectedAddress)).toEqual(separatedAddress);
-  expect(JSON.stringify(expectedAddress)).not.toContain(
-    "4708 Creekwood Lane, Madison, WI 53704, 308",
-  );
+  expect(JSON.stringify(expectedAddress)).not.toContain(autofilledStreet);
 });
 
 test("safely migrates only an exact combined address with known separate fields", () => {
   const autofilledAddress = {
     name: "Test Customer",
     email: "customer@example.com",
-    addressLine1: "4708 Creekwood Lane, Madison, WI 53704, 308",
+    ...sampleDestination,
+    addressLine1: autofilledStreet,
     addressLine2: "",
-    city: "Madison",
-    stateCode: "WI",
-    postalCode: "53704",
-    countryCode: "US",
-  };
-  const repairedAddress = {
-    addressLine1: "4708 Creekwood Lane",
-    addressLine2: "308",
-    city: "Madison",
-    stateCode: "WI",
-    postalCode: "53704",
   };
 
-  expect(normalizeShippingAddress(autofilledAddress)).toMatchObject(repairedAddress);
+  expect(normalizeShippingAddress(autofilledAddress)).toMatchObject(sampleDestination);
   expect(
     parseShippingQuoteRequest({
       items: [{ variantId: "pf-1-2", quantity: 1 }],
       address: autofilledAddress,
     }).address,
-  ).toMatchObject(repairedAddress);
+  ).toMatchObject(sampleDestination);
   expect(
     parseCheckoutRequest({
       items: [{ variantId: "pf-1-2", quantity: 1 }],
       shippingAddress: autofilledAddress,
       shippingMethodId: "STANDARD",
     }).shippingAddress,
-  ).toMatchObject(repairedAddress);
+  ).toMatchObject(sampleDestination);
 });
 
 test("recognizes the selected state's full name as the same structured suffix", () => {
   expect(
     normalizeAddressAutofill({
-      addressLine1: "4708 Creekwood Lane, Madison, Wisconsin 53704, 308",
+      ...sampleDestination,
+      addressLine1: "123 Example Lane, Milwaukee, Wisconsin 53202, 204",
       addressLine2: "",
-      city: "Madison",
-      stateCode: "WI",
-      postalCode: "53704",
     }),
   ).toEqual({
-    addressLine1: "4708 Creekwood Lane",
-    addressLine2: "308",
+    addressLine1: "123 Example Lane",
+    addressLine2: "204",
     repaired: true,
     error: null,
   });
@@ -131,24 +117,20 @@ test("rejects an ambiguous combined address instead of parsing an unknown unit",
     normalizeShippingAddress({
       name: "Test Customer",
       email: "customer@example.com",
-      addressLine1: "4708 Creekwood Lane, Madison, WI 53704, use rear entrance",
-      city: "Madison",
-      stateCode: "WI",
-      postalCode: "53704",
-      countryCode: "US",
+      ...sampleDestination,
+      addressLine1: ambiguousStreet,
+      addressLine2: "",
     }),
   ).toThrow(ADDRESS_LINE1_AUTOFILL_ERROR);
 });
 
 test("preserves legitimate comma-containing street addresses", () => {
-  const commaAddress = "Building A, 4708 Creekwood Lane";
+  const commaAddress = `Building A, ${sampleDestination.addressLine1}`;
   expect(
     normalizeAddressAutofill({
+      ...sampleDestination,
       addressLine1: commaAddress,
       addressLine2: "",
-      city: "Madison",
-      stateCode: "WI",
-      postalCode: "53704",
     }),
   ).toEqual({
     addressLine1: commaAddress,
