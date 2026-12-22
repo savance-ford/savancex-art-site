@@ -13,10 +13,12 @@ reference material.
 ## Commands
 
 ```bash
-npm install
+npm ci
 npm run dev
 npm run lint
 npm run typecheck
+npm run test:unit
+npm audit
 npm run build
 npm run test:e2e
 npm run test:visual
@@ -24,6 +26,13 @@ npm run check
 ```
 
 The development server runs at `http://localhost:3000` by default.
+
+## Checkout test data
+
+Use the fictional destination in `tests/fixtures/shipping.ts` for shipping,
+Stripe and Printful tests. When reproducing an issue, preserve the address
+format and replace personal details and provider IDs with synthetic values.
+Keep raw order payloads and local credentials out of the repository.
 
 ## Reference material
 

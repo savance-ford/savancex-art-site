@@ -11,6 +11,7 @@ import {
   isLegacyPrintfulExternalId,
   PrintfulFulfillmentValidationError,
 } from "@/lib/printful/order-mapping";
+import { autofilledStreet, sampleDestination } from "../fixtures/shipping";
 
 const order: DatabaseOrder = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -44,12 +45,7 @@ const order: DatabaseOrder = {
     name: "Ada Lovelace",
     email: "buyer@example.com",
     phone: "+14155550123",
-    addressLine1: "4708 Creekwood Lane",
-    addressLine2: "308",
-    city: "Madison",
-    stateCode: "WI",
-    postalCode: "53704",
-    countryCode: "US",
+    ...sampleDestination,
   },
   printful_order_id: null,
   printful_external_id: null,
@@ -93,12 +89,12 @@ test("maps verified order data to a stable Printful draft payload", () => {
       name: "Ada Lovelace",
       email: "buyer@example.com",
       phone: "+14155550123",
-      address1: "4708 Creekwood Lane",
-      address2: "308",
-      city: "Madison",
+      address1: "123 Example Lane",
+      address2: "204",
+      city: "Milwaukee",
       state_code: "WI",
       country_code: "US",
-      zip: "53704",
+      zip: "53202",
     },
     items: [
       {
@@ -110,12 +106,12 @@ test("maps verified order data to a stable Printful draft payload", () => {
   });
   expect(
     JSON.stringify(buildPrintfulDraftOrderPayload(order, [item])),
-  ).not.toContain("4708 Creekwood Lane, Madison, WI 53704, 308");
+  ).not.toContain(autofilledStreet);
 });
 
 test("normalizes UUID external IDs to stable 32-character lowercase hex", () => {
-  const mixedCaseUuid = "904F9BBC-84B9-430E-9C07-E7E1ABC3A5A5";
-  const expected = "904f9bbc84b9430e9c07e7e1abc3a5a5";
+  const mixedCaseUuid = "aBcDeF01-2345-4678-9aBC-DEF012345678";
+  const expected = "abcdef01234546789abcdef012345678";
 
   expect(getPrintfulExternalId(mixedCaseUuid)).toBe(expected);
   expect(getPrintfulOrderItemExternalId(mixedCaseUuid)).toBe(expected);

@@ -11,17 +11,13 @@ import {
   STRIPE_APPAREL_TAX_CODE,
   STRIPE_SHIPPING_TAX_CODE,
 } from "@/lib/stripe/tax";
+import { sampleDestination } from "../fixtures/shipping";
 
 const address = normalizeShippingAddress({
   name: "Test Customer",
   email: "customer@example.com",
   phone: "+16085550123",
-  addressLine1: "4708 Creekwood Lane",
-  addressLine2: "308",
-  city: "Madison",
-  stateCode: "WI",
-  postalCode: "53704",
-  countryCode: "US",
+  ...sampleDestination,
 });
 
 const line: AuthoritativeCheckoutLine = {
@@ -50,22 +46,22 @@ test("maps the normalized address to both Stripe Customer address fields", () =>
     name: "Test Customer",
     phone: "+16085550123",
     address: {
-      line1: "4708 Creekwood Lane",
-      line2: "308",
-      city: "Madison",
+      line1: "123 Example Lane",
+      line2: "204",
+      city: "Milwaukee",
       state: "WI",
-      postal_code: "53704",
+      postal_code: "53202",
       country: "US",
     },
     shipping: {
       name: "Test Customer",
       phone: "+16085550123",
       address: {
-        line1: "4708 Creekwood Lane",
-        line2: "308",
-        city: "Madison",
+        line1: "123 Example Lane",
+        line2: "204",
+        city: "Milwaukee",
         state: "WI",
-        postal_code: "53704",
+        postal_code: "53202",
         country: "US",
       },
     },

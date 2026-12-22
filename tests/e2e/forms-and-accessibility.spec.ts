@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { gotoStorefront } from "../helpers/storefront";
+import {
+  ambiguousStreet,
+  autofilledStreet,
+  sampleDestination,
+} from "../fixtures/shipping";
 
 const CART_KEY = "savancex-cart-v2";
 
@@ -104,50 +109,41 @@ test("checkout quotes shipping before starting Stripe and keeps the cart", async
 
   await page.getByLabel("Full name").fill("Test Customer");
   await page.getByLabel("Email").fill("customer@example.com");
-  await page
-    .getByLabel("Street address")
-    .fill("4708 Creekwood Lane, Madison, WI 53704, use rear entrance");
-  await page.getByLabel("City").fill("Madison");
-  await page.getByLabel("State").selectOption("WI");
-  await page.getByLabel("ZIP code").fill("53704");
+  await page.getByLabel("Street address").fill(ambiguousStreet);
+  await page.getByLabel("City").fill(sampleDestination.city);
+  await page.getByLabel("State").selectOption(sampleDestination.stateCode);
+  await page.getByLabel("ZIP code").fill(sampleDestination.postalCode);
   await page.getByRole("button", { name: "Get shipping methods" }).click();
   await expect(page.locator("#checkout-address-1-error")).toContainText(
     "Street address should contain only the street address",
   );
   expect(quoteRequest).toBeNull();
 
-  await page
-    .getByLabel("Street address")
-    .fill("4708 Creekwood Lane, Madison, WI 53704, 308");
+  await page.getByLabel("Street address").fill(autofilledStreet);
   await page.getByRole("button", { name: "Get shipping methods" }).click();
   await expect(page.getByText("Flat Rate", { exact: true })).toBeVisible();
-  await expect(page.getByText("$4.95", { exact: true })).toBeVisible();
+  await expect(page.locator(".shipping-option")).toContainText("$4.95");
+  await expect(page.locator(".checkout-side")).toContainText("$4.95");
 
   expect(quoteRequest).toMatchObject({
     address: {
       name: "Test Customer",
       email: "customer@example.com",
-      addressLine1: "4708 Creekwood Lane",
-      addressLine2: "308",
-      city: "Madison",
-      stateCode: "WI",
-      postalCode: "53704",
-      countryCode: "US",
+      ...sampleDestination,
     },
   });
-  await expect(page.getByLabel("Street address")).toHaveValue("4708 Creekwood Lane");
-  await expect(page.getByLabel("Apartment, suite, unit, etc. (optional)")).toHaveValue("308");
+  await expect(page.getByLabel("Street address")).toHaveValue(
+    sampleDestination.addressLine1,
+  );
+  await expect(
+    page.getByLabel("Apartment, suite, unit, etc. (optional)"),
+  ).toHaveValue(sampleDestination.addressLine2);
 
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await expect(page).toHaveURL(/stripe_mock=1/);
   expect(checkoutRequest).toMatchObject({
     shippingMethodId: "STANDARD",
-    shippingAddress: {
-      addressLine1: "4708 Creekwood Lane",
-      addressLine2: "308",
-      stateCode: "WI",
-      countryCode: "US",
-    },
+    shippingAddress: sampleDestination,
   });
   expect(checkoutRequest).not.toHaveProperty("shippingCents");
   expect(checkoutRequest).not.toHaveProperty("subtotal");
