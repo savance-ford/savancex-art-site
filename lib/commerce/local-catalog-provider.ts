@@ -1,6 +1,7 @@
 import { products } from "@/data/products";
 import type { CatalogProvider } from "@/lib/commerce/catalog-provider";
 import type {
+  CatalogProduct,
   CommercePrice,
   CommerceProduct,
   CommerceVariant,
@@ -94,8 +95,11 @@ const inventoryByVariantId = new Map(
 );
 
 class LocalCatalogProvider implements CatalogProvider {
-  async listProducts(): Promise<readonly CommerceProduct[]> {
-    return localProducts;
+  async listProducts(): Promise<readonly CatalogProduct[]> {
+    return localProducts.map((product) => ({
+      ...product,
+      variants: variantsByProductId.get(product.id) ?? EMPTY_VARIANTS,
+    }));
   }
 
   async getProduct(slug: string): Promise<CommerceProduct | null> {

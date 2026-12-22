@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { CartLine } from "@/components/cart/CartLine";
 import { CartProgress } from "@/components/cart/CartProgress";
 import { getCartLineKey, useCart } from "@/components/cart/CartProvider";
@@ -11,6 +12,7 @@ import { formatMoney } from "@/lib/formatting/money";
 
 export function CartPageClient() {
   const { catalog, catalogAvailable, lines, cartCount, subtotal } = useCart();
+  if (!catalogAvailable) return <CatalogUnavailable />;
   const popularProducts = catalog.slice(0, 5);
 
   if (!lines.length) {
@@ -21,14 +23,8 @@ export function CartPageClient() {
           <div className="container empty-state">
             <div>
               <span className="kicker">Cart (0)</span>
-              <h2>
-                {catalogAvailable ? "Your bag is empty." : "Signal interrupted."}
-              </h2>
-              <p>
-                {catalogAvailable
-                  ? "Start with the latest drop or browse the full catalog."
-                  : "The storefront catalog is temporarily unavailable."}
-              </p>
+              <h2>Your bag is empty.</h2>
+              <p>Start with the latest drop or browse the full catalog.</p>
               <Link href="/shop" className="btn">
                 Continue shopping
               </Link>

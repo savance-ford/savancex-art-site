@@ -176,8 +176,8 @@ test("a resolvable v1 cart migrates to a normalized v2 variant line", async ({
   await gotoFirstProduct(page);
   const addButton = page.locator('[data-action="add-product"]');
   const productId = await addButton.getAttribute("data-product");
-  const color = await page.locator("[data-selected-color]").innerText();
-  const size = await page.locator("[data-selected-size]").innerText();
+  const color = await page.locator("[data-selected-color]").textContent();
+  const size = await page.locator("[data-selected-size]").textContent();
   expect(productId).toBeTruthy();
 
   await page.evaluate(

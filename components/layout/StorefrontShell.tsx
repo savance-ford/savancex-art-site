@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useCart } from "@/components/cart/CartProvider";
 import { NewsletterSection } from "@/components/layout/NewsletterSection";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -14,7 +14,17 @@ interface StorefrontShellProps {
 
 export function StorefrontShell({ children }: StorefrontShellProps) {
   const pathname = usePathname();
-  const { lines, isHydrated } = useCart();
+  const { lines, isHydrated, catalogAvailable } = useCart();
+  const router = useRouter();
+  const previousPath = useRef(pathname);
+
+  // Next keeps layouts mounted across links. Retry a failed shell read when
+  // navigating so a recovered product page can use its cart immediately.
+  useEffect(() => {
+    if (previousPath.current !== pathname && !catalogAvailable) router.refresh();
+    previousPath.current = pathname;
+  }, [catalogAvailable, pathname, router]);
+
   const usesCheckoutShell =
     pathname === "/checkout" && isHydrated && lines.length > 0;
 

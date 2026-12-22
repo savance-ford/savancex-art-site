@@ -2,8 +2,10 @@ import "server-only";
 
 import { timingSafeEqual } from "node:crypto";
 
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 
+import { CATALOG_CACHE_TAG } from "@/lib/commerce/catalog-policy";
 import { PrintfulNormalizationError } from "@/lib/commerce/printful-sync-normalization";
 import {
   PrintfulSyncAlreadyRunningError,
@@ -72,6 +74,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   try {
     const result = await syncPrintfulCatalog();
+    revalidateTag(CATALOG_CACHE_TAG, { expire: 0 });
     return NextResponse.json(
       { success: true, ...result },
       { headers: { "Cache-Control": "no-store" } },

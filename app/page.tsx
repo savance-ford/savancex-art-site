@@ -1,3 +1,4 @@
+import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { AnnouncementMarquee } from "@/components/layout/AnnouncementMarquee";
 import { BrandStorySection } from "@/components/home/BrandStorySection";
 import { CapsuleRestockSection } from "@/components/home/CapsuleRestockSection";
@@ -7,20 +8,27 @@ import { FeaturedCollectionSection } from "@/components/home/FeaturedCollectionS
 import { HeroSection } from "@/components/home/HeroSection";
 import { ReviewProofSection } from "@/components/home/ReviewProofSection";
 import { ReviewTicker } from "@/components/home/ReviewTicker";
-import {
-  getCapsuleProducts,
-  getCoreProducts,
-  getFeaturedProducts,
-} from "@/lib/commerce/catalog";
-
-export const revalidate = 300;
+import { getStorefrontCatalog } from "@/lib/commerce/catalog";
 
 export default async function HomePage() {
-  const [featuredProducts, capsuleProducts, coreProducts] = await Promise.all([
-    getFeaturedProducts(),
-    getCapsuleProducts(),
-    getCoreProducts(),
-  ]);
+  const catalog = await getStorefrontCatalog();
+  if (!catalog) {
+    return (
+      <main id="main">
+        <CatalogUnavailable inline />
+        <HeroSection showShopLink={false} />
+        <BrandStorySection />
+        <CommunitySection />
+      </main>
+    );
+  }
+
+  const featuredProducts = catalog
+    .filter((product) => product.featured)
+    .slice(0, 6);
+  const capsuleProducts = catalog
+    .filter((product) => !product.featured)
+    .slice(0, 6);
 
   return (
     <main id="main">
@@ -30,7 +38,7 @@ export default async function HomePage() {
       <ReviewTicker />
       <CapsuleRestockSection products={capsuleProducts} />
       <ReviewProofSection />
-      <CoreCollectionSection products={coreProducts} />
+      <CoreCollectionSection products={catalog} />
       <BrandStorySection />
       <CommunitySection />
     </main>

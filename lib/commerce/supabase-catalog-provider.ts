@@ -3,8 +3,13 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 
 import { CatalogUnavailableError } from "@/lib/commerce/catalog-errors";
+import {
+  CATALOG_CACHE_TAG,
+  CATALOG_TIMEOUT_MS,
+} from "@/lib/commerce/catalog-policy";
 import type { CatalogProvider } from "@/lib/commerce/catalog-provider";
 import type {
+  CatalogProduct,
   CommercePrice,
   CommerceProduct,
   CommerceVariant,
@@ -29,11 +34,6 @@ const UNAVAILABLE_STATUSES = new Set([
   "unavailable",
 ]);
 
-interface CatalogSnapshot {
-  readonly products: readonly CommerceProduct[];
-  readonly variants: readonly CommerceVariant[];
-}
-
 function getRevalidateSeconds(): number {
   const configured = Number(process.env.CATALOG_REVALIDATE_SECONDS);
   return Number.isSafeInteger(configured) && configured > 0
@@ -51,7 +51,7 @@ function catalogReadError(
   );
 }
 
-async function readProducts(): Promise<DatabaseProduct[]> {
+async function readProducts(signal: AbortSignal): Promise<DatabaseProduct[]> {
   const client = getSupabasePublicClient();
   const rows: DatabaseProduct[] = [];
 
@@ -62,15 +62,22 @@ async function readProducts(): Promise<DatabaseProduct[]> {
       .eq("active", true)
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1)
+      .abortSignal(signal)
+      .retry(false);
 
-    if (response.error) throw catalogReadError("products", response.error);
-    rows.push(...(response.data ?? []));
-    if ((response.data?.length ?? 0) < PAGE_SIZE) return rows;
+    if (response.error || !Array.isArray(response.data)) {
+      throw catalogReadError("products", response.error);
+    }
+    rows.push(...response.data);
+    if (response.data.length < PAGE_SIZE) return rows;
   }
 }
 
-async function readVariants(): Promise<DatabaseProductVariant[]> {
+async function readVariants(
+  signal: AbortSignal,
+): Promise<DatabaseProductVariant[]> {
   const client = getSupabasePublicClient();
   const rows: DatabaseProductVariant[] = [];
 
@@ -81,17 +88,22 @@ async function readVariants(): Promise<DatabaseProductVariant[]> {
       .eq("active", true)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1)
+      .abortSignal(signal)
+      .retry(false);
 
-    if (response.error) {
+    if (response.error || !Array.isArray(response.data)) {
       throw catalogReadError("product variants", response.error);
     }
-    rows.push(...(response.data ?? []));
-    if ((response.data?.length ?? 0) < PAGE_SIZE) return rows;
+    rows.push(...response.data);
+    if (response.data.length < PAGE_SIZE) return rows;
   }
 }
 
-async function readImages(): Promise<DatabaseProductImage[]> {
+async function readImages(
+  signal: AbortSignal,
+): Promise<DatabaseProductImage[]> {
   const client = getSupabasePublicClient();
   const rows: DatabaseProductImage[] = [];
 
@@ -101,15 +113,22 @@ async function readImages(): Promise<DatabaseProductImage[]> {
       .select("*")
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1)
+      .abortSignal(signal)
+      .retry(false);
 
-    if (response.error) throw catalogReadError("product images", response.error);
-    rows.push(...(response.data ?? []));
-    if ((response.data?.length ?? 0) < PAGE_SIZE) return rows;
+    if (response.error || !Array.isArray(response.data)) {
+      throw catalogReadError("product images", response.error);
+    }
+    rows.push(...response.data);
+    if (response.data.length < PAGE_SIZE) return rows;
   }
 }
 
-async function readFeatures(): Promise<DatabaseProductFeature[]> {
+async function readFeatures(
+  signal: AbortSignal,
+): Promise<DatabaseProductFeature[]> {
   const client = getSupabasePublicClient();
   const rows: DatabaseProductFeature[] = [];
 
@@ -118,17 +137,22 @@ async function readFeatures(): Promise<DatabaseProductFeature[]> {
       .from("product_features")
       .select("*")
       .order("sort_order", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1)
+      .abortSignal(signal)
+      .retry(false);
 
-    if (response.error) {
+    if (response.error || !Array.isArray(response.data)) {
       throw catalogReadError("product features", response.error);
     }
-    rows.push(...(response.data ?? []));
-    if ((response.data?.length ?? 0) < PAGE_SIZE) return rows;
+    rows.push(...response.data);
+    if (response.data.length < PAGE_SIZE) return rows;
   }
 }
 
-function isJsonObject(value: Json): value is { [key: string]: Json | undefined } {
+function isJsonObject(
+  value: Json,
+): value is { [key: string]: Json | undefined } {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -260,7 +284,7 @@ function normalizeProduct(
   variants: readonly CommerceVariant[],
   images: readonly DatabaseProductImage[],
   features: readonly DatabaseProductFeature[],
-): CommerceProduct {
+): CatalogProduct {
   const productImages = orderedImages(row, images);
   const fallbackPrimary = FALLBACK_PRIMARY_IMAGE;
   const image = productImages[0] ?? fallbackPrimary;
@@ -273,10 +297,11 @@ function normalizeProduct(
   const prices = availablePrices.length
     ? availablePrices
     : variants.map((variant) => variant.price);
-  const defaultPrice = prices.reduce<CommercePrice | null>((lowest, price) => {
-    if (!lowest || price.amount < lowest.amount) return price;
-    return lowest;
-  }, null) ?? toPrice(0, "USD");
+  const defaultPrice =
+    prices.reduce<CommercePrice | null>((lowest, price) => {
+      if (!lowest || price.amount < lowest.amount) return price;
+      return lowest;
+    }, null) ?? toPrice(0, "USD");
   const compareAtAmount = metadataNumber(
     row.metadata,
     "compareAtPrice",
@@ -293,6 +318,7 @@ function normalizeProduct(
 
   return Object.freeze({
     id: row.storefront_id,
+    variants: Object.freeze(variants),
     externalId:
       row.printful_sync_product_id === null
         ? row.printful_external_id
@@ -316,7 +342,8 @@ function normalizeProduct(
     featured: row.featured,
     rating: metadataNumber(row.metadata, "rating") ?? 0,
     reviewCount:
-      metadataNumber(row.metadata, "reviewCount", "review_count", "reviews") ?? 0,
+      metadataNumber(row.metadata, "reviewCount", "review_count", "reviews") ??
+      0,
     features: Object.freeze(normalizedFeatures),
     fit:
       metadataString(row.metadata, "fit") ||
@@ -325,22 +352,29 @@ function normalizeProduct(
   });
 }
 
-async function loadCatalogSnapshot(): Promise<CatalogSnapshot> {
+async function loadCatalogSnapshot(): Promise<readonly CatalogProduct[]> {
   try {
-    const [productRows, variantRows, imageRows, featureRows] = await Promise.all([
-      readProducts(),
-      readVariants(),
-      readImages(),
-      readFeatures(),
-    ]);
+    const signal = AbortSignal.timeout(CATALOG_TIMEOUT_MS);
+    const [productRows, variantRows, imageRows, featureRows] =
+      await Promise.all([
+        readProducts(signal),
+        readVariants(signal),
+        readImages(signal),
+        readFeatures(signal),
+      ]);
     const storefrontIdByDatabaseId = new Map(
-      productRows.map((product) => [product.id, product.storefront_id] as const),
+      productRows.map(
+        (product) => [product.id, product.storefront_id] as const,
+      ),
     );
     const primaryImageByDatabaseId = new Map(
-      productRows.map((product) => [
-        product.id,
-        orderedImages(product, imageRows)[0] ?? FALLBACK_PRIMARY_IMAGE,
-      ] as const),
+      productRows.map(
+        (product) =>
+          [
+            product.id,
+            orderedImages(product, imageRows)[0] ?? FALLBACK_PRIMARY_IMAGE,
+          ] as const,
+      ),
     );
     const variants = variantRows.flatMap((variant) => {
       const storefrontProductId = storefrontIdByDatabaseId.get(
@@ -374,47 +408,55 @@ async function loadCatalogSnapshot(): Promise<CatalogSnapshot> {
       ),
     );
 
-    return Object.freeze({
-      products: Object.freeze(products),
-      variants: Object.freeze(variants),
-    });
+    return Object.freeze(products);
   } catch (error) {
-    if (error instanceof CatalogUnavailableError) throw error;
-    throw new CatalogUnavailableError(undefined, { cause: error });
+    // Next also logs background refresh errors. Keep raw database errors private.
+    const reason =
+      error instanceof CatalogUnavailableError ? error.message : "Read failed.";
+    console.error("[catalog] storefront read failed", reason);
+    throw new CatalogUnavailableError();
   }
 }
 
 const getCachedCatalogSnapshot = unstable_cache(
   loadCatalogSnapshot,
-  ["supabase-storefront-catalog-v1"],
+  // The Next data cache can survive a rebuild that changes Supabase projects.
+  [
+    "supabase-storefront-catalog-v2",
+    process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+  ],
   {
     revalidate: getRevalidateSeconds(),
-    tags: ["storefront-catalog"],
+    tags: [CATALOG_CACHE_TAG],
   },
 );
 
 class SupabaseCatalogProvider implements CatalogProvider {
-  async listProducts(): Promise<readonly CommerceProduct[]> {
-    return (await getCachedCatalogSnapshot()).products;
+  async listProducts(): Promise<readonly CatalogProduct[]> {
+    return getCachedCatalogSnapshot();
   }
 
   async getProduct(slug: string): Promise<CommerceProduct | null> {
-    const { products } = await getCachedCatalogSnapshot();
+    const products = await getCachedCatalogSnapshot();
     return products.find((product) => product.slug === slug) ?? null;
   }
 
   async getProductVariants(
     productId: string,
   ): Promise<readonly CommerceVariant[]> {
-    const { variants } = await getCachedCatalogSnapshot();
-    return variants.filter((variant) => variant.productId === productId);
+    const products = await getCachedCatalogSnapshot();
+    return products.find((product) => product.id === productId)?.variants ?? [];
   }
 
   async getInventory(variantId: string): Promise<number | null> {
-    const { variants } = await getCachedCatalogSnapshot();
-    const variant = variants.find((candidate) => candidate.id === variantId);
-    if (!variant || !variant.available) return 0;
-    return null;
+    const products = await getCachedCatalogSnapshot();
+    return products.some((product) =>
+      product.variants.some(
+        (variant) => variant.id === variantId && variant.available,
+      ),
+    )
+      ? null
+      : 0;
   }
 }
 

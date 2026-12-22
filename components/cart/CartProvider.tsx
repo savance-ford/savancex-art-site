@@ -144,10 +144,11 @@ function resolveVariant(
 function parseCartSnapshot(
   snapshot: string,
   catalog: readonly CatalogProduct[],
-): CartLine[] {
+): { lines: CartLine[]; canMigrate: boolean } {
   try {
     const value: unknown = JSON.parse(snapshot);
-    if (!Array.isArray(value)) return [];
+    if (!Array.isArray(value)) return { lines: [], canMigrate: false };
+    let resolved = 0;
 
     const productsById = new Map(
       catalog.map((product) => [product.id, product] as const),
@@ -174,6 +175,7 @@ function parseCartSnapshot(
       const variant = resolveVariant(candidate, product);
       if (!variant) continue;
 
+      resolved += 1;
       const line: CartLine = {
         productId: product.id,
         variantId: variant.id,
@@ -191,9 +193,12 @@ function parseCartSnapshot(
       else mergedLines.set(key, line);
     }
 
-    return Array.from(mergedLines.values());
+    return {
+      lines: Array.from(mergedLines.values()),
+      canMigrate: resolved > 0 && resolved === value.length,
+    };
   } catch {
-    return [];
+    return { lines: [], canMigrate: false };
   }
 }
 
@@ -231,7 +236,7 @@ export function CartProvider({
     getHydratedSnapshot,
     getServerHydratedSnapshot,
   );
-  const lines = useMemo(
+  const { lines, canMigrate } = useMemo(
     () => parseCartSnapshot(snapshot, catalog),
     [catalog, snapshot],
   );
@@ -247,25 +252,27 @@ export function CartProvider({
   const { showToast } = useToast();
 
   useEffect(() => {
-    if (!catalogAvailable) return;
+    // An empty server snapshot or an incomplete match must not shadow the v1 bag.
+    if (!isHydrated || !catalogAvailable || !canMigrate) return;
 
     try {
       if (
         window.localStorage.getItem(CART_STORAGE_KEY) === null &&
-        window.localStorage.getItem(LEGACY_CART_STORAGE_KEY) !== null
+        window.localStorage.getItem(LEGACY_CART_STORAGE_KEY) === snapshot
       ) {
         writeCart(lines);
       }
     } catch {
       // Storage may be unavailable; the in-memory snapshot still works.
     }
-  }, [catalogAvailable, lines]);
+  }, [isHydrated, catalogAvailable, canMigrate, lines, snapshot]);
 
   const updateCart = useCallback(
     (update: (currentLines: readonly CartLine[]) => readonly CartLine[]) => {
-      writeCart(update(parseCartSnapshot(getCartSnapshot(), catalog)));
+      if (!catalogAvailable) return;
+      writeCart(update(parseCartSnapshot(getCartSnapshot(), catalog).lines));
     },
-    [catalog],
+    [catalog, catalogAvailable],
   );
 
   const cartCount = useMemo(

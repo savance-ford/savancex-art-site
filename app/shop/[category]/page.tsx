@@ -1,21 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { CatalogPage } from "@/components/catalog/CatalogPage";
 import {
   categorySlugToName,
-  getProductsByCategory,
+  getStorefrontCatalog,
   isValidCategorySlug,
 } from "@/lib/commerce/catalog";
 
 interface CategoryPageProps {
   readonly params: Promise<{ category: string }>;
-}
-
-const CATEGORY_SLUGS = ["t-shirts", "hoodies", "crewnecks"] as const;
-export const revalidate = 300;
-
-export function generateStaticParams() {
-  return CATEGORY_SLUGS.map((category) => ({ category }));
 }
 
 export async function generateMetadata({
@@ -38,11 +32,13 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const { category: categorySlug } = await params;
   if (!isValidCategorySlug(categorySlug)) notFound();
 
+  const catalog = await getStorefrontCatalog();
+  if (!catalog) return <CatalogUnavailable />;
   const category = categorySlugToName(categorySlug);
 
   return (
     <CatalogPage
-      products={await getProductsByCategory(category)}
+      products={catalog.filter((product) => product.category === category)}
       category={category}
     />
   );

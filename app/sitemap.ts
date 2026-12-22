@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { collections } from "@/data/collections";
-import { getAllProducts } from "@/lib/commerce/catalog";
+import { getStorefrontCatalog } from "@/lib/commerce/catalog";
+
+export const revalidate = 0;
 
 const SITE_URL = "https://savancex.art";
 
@@ -36,7 +38,7 @@ function sitemapEntry(
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const products = await getAllProducts();
+  const products = (await getStorefrontCatalog()) ?? [];
   const staticEntries = STATIC_ROUTES.map((path) =>
     sitemapEntry(
       path,

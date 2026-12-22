@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-export function HeroSection() {
+export function HeroSection({ showShopLink = true }: { showShopLink?: boolean }) {
   return (
     <section className="reference-hero">
       <Image
@@ -13,11 +13,13 @@ export function HeroSection() {
         unoptimized
       />
       <div className="reference-hero__shade" />
-      <div className="reference-hero__content">
-        <Link href="/shop" className="reference-hero__button">
-          Shop now
-        </Link>
-      </div>
+      {showShopLink && (
+        <div className="reference-hero__content">
+          <Link href="/shop" className="reference-hero__button">
+            Shop now
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

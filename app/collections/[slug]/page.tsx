@@ -2,23 +2,17 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { ProductGrid } from "@/components/catalog/ProductGrid";
 import { AnnouncementMarquee } from "@/components/layout/AnnouncementMarquee";
 import { ArrowIcon } from "@/components/ui/Icons";
-import { collections } from "@/data/collections";
 import {
   getCollectionBySlug,
-  getProductsByCollection,
+  getStorefrontCatalog,
 } from "@/lib/commerce/catalog";
 
 interface CollectionPageProps {
   readonly params: Promise<{ slug: string }>;
-}
-
-export const revalidate = 300;
-
-export function generateStaticParams() {
-  return collections.map((collection) => ({ slug: collection.slug }));
 }
 
 export async function generateMetadata({
@@ -45,7 +39,11 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
   const collection = getCollectionBySlug(slug);
   if (!collection) notFound();
 
-  const products = await getProductsByCollection(collection.name);
+  const catalog = await getStorefrontCatalog();
+  if (!catalog) return <CatalogUnavailable />;
+  const products = catalog.filter(
+    (product) => product.collection === collection.name,
+  );
 
   return (
     <main id="main">
