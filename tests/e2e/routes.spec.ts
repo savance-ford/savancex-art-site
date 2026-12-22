@@ -123,8 +123,10 @@ test("site metadata endpoints use the production origin", async ({ page }) => {
       expect(sitemap).not.toContain("/checkout/success");
       continue;
     }
-    const expectedUrl = route === "/" ? "https://savancex.art" : `https://savancex.art${route}`;
-    expect(sitemap, `sitemap entry for ${route}`).toContain("<loc>" + expectedUrl + "</loc>");
+    const expectedUrl = new URL(route, "https://savancex.art").href;
+    expect(sitemap, `sitemap entry for ${route}`).toContain(
+      `<loc>${expectedUrl}</loc>`,
+    );
   }
 });
 
