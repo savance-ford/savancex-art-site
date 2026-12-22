@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { ReviewTicker } from "@/components/home/ReviewTicker";
 import { AnnouncementMarquee } from "@/components/layout/AnnouncementMarquee";
 import { ProductGallery } from "@/components/product/ProductGallery";
@@ -8,8 +9,7 @@ import { ProductTrustRow } from "@/components/product/ProductTrustRow";
 import { RelatedProducts } from "@/components/product/RelatedProducts";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import {
-  getAllProducts,
-  getProductBySlug,
+  getStorefrontCatalog,
   getRelatedProducts,
 } from "@/lib/commerce/catalog";
 
@@ -17,17 +17,18 @@ interface ProductPageProps {
   readonly params: Promise<{ slug: string }>;
 }
 
-export const revalidate = 300;
-
-export async function generateStaticParams() {
-  return (await getAllProducts()).map((product) => ({ slug: product.slug }));
-}
-
 export async function generateMetadata({
   params,
 }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const catalog = await getStorefrontCatalog();
+  if (!catalog) {
+    return {
+      title: "Shop temporarily unavailable",
+      alternates: { canonical: "/products/" + encodeURIComponent(slug) },
+    };
+  }
+  const product = catalog.find((candidate) => candidate.slug === slug);
   if (!product) notFound();
 
   return {
@@ -44,10 +45,12 @@ export async function generateMetadata({
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const catalog = await getStorefrontCatalog();
+  if (!catalog) return <CatalogUnavailable />;
+  const product = catalog.find((candidate) => candidate.slug === slug);
   if (!product) notFound();
 
-  const relatedProducts = await getRelatedProducts(product, 5);
+  const relatedProducts = getRelatedProducts(catalog, product, 5);
 
   return (
     <main id="main">

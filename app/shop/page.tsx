@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { CatalogPage } from "@/components/catalog/CatalogPage";
-import { getAllProducts } from "@/lib/commerce/catalog";
+import { getStorefrontCatalog } from "@/lib/commerce/catalog";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -11,8 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const revalidate = 300;
-
 export default async function ShopPage() {
-  return <CatalogPage products={await getAllProducts()} />;
+  const catalog = await getStorefrontCatalog();
+  return catalog ? <CatalogPage products={catalog} /> : <CatalogUnavailable />;
 }

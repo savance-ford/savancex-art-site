@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { gotoStorefront } from "../helpers/storefront";
+import { gotoStorefront, loadAllPageImages } from "../helpers/storefront";
 
 const staticRoutes = [
   "/",
@@ -69,10 +69,12 @@ test("every public route renders and survives a direct refresh", async ({
   for (const route of publicRoutes) {
     await test.step(route, async () => {
       await gotoStorefront(page, route);
+      await loadAllPageImages(page);
       const response = await page.reload({ waitUntil: "domcontentloaded" });
+      await loadAllPageImages(page);
       expect(response?.status(), `${route} refresh status`).toBeLessThan(400);
       await expect(page.locator("body")).not.toContainText("Signal lost.");
-      await expect(page.locator("body")).not.toContainText("Signal interrupted.");
+      await expect(page.locator("body")).not.toContainText("Shop temporarily unavailable.");
     });
   }
 
@@ -117,8 +119,14 @@ test("site metadata endpoints use the production origin", async ({ page }) => {
   const sitemap = await (await page.request.get("/sitemap.xml")).text();
   const publicRoutes = await getPublicRoutes(page);
   for (const route of publicRoutes) {
-    const expectedUrl = route === "/" ? "https://savancex.art" : `https://savancex.art${route}`;
-    expect(sitemap, `sitemap entry for ${route}`).toContain(expectedUrl);
+    if (route === "/checkout/success") {
+      expect(sitemap).not.toContain("/checkout/success");
+      continue;
+    }
+    const expectedUrl = new URL(route, "https://savancex.art").href;
+    expect(sitemap, `sitemap entry for ${route}`).toContain(
+      `<loc>${expectedUrl}</loc>`,
+    );
   }
 });
 

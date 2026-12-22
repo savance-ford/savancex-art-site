@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
+import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { useCart } from "@/components/cart/CartProvider";
 import { useStorefrontOverlay } from "@/components/overlays/OverlayProvider";
 import { usePortalRoot } from "@/components/overlays/usePortalRoot";
@@ -175,30 +176,34 @@ export function SearchOverlay({
         </form>
       </div>
       <div className="container search-results" id="overlay-search-results">
-        <div className="section-head">
-          <div>
-            <span className="kicker">
-              {normalizedQuery
-                ? `${results.length} results`
-                : "Popular searches"}
-            </span>
-            <h2 className="section-title">
-              {normalizedQuery
-                ? `Results for “${searchQuery}”`
-                : "Start with a signal."}
-            </h2>
+        {catalogAvailable && (
+          <div className="section-head">
+            <div>
+              <span className="kicker">
+                {normalizedQuery
+                  ? `${results.length} results`
+                  : "Popular searches"}
+              </span>
+              <h2 className="section-title">
+                {normalizedQuery
+                  ? `Results for “${searchQuery}”`
+                  : "Start with a signal."}
+              </h2>
+            </div>
+            {normalizedQuery ? (
+              <Link
+                href={`/search?q=${encodeURIComponent(searchQuery)}`}
+                className="text-link"
+                onClick={closeOverlay}
+              >
+                View results <ArrowIcon />
+              </Link>
+            ) : null}
           </div>
-          {normalizedQuery ? (
-            <Link
-              href={`/search?q=${encodeURIComponent(searchQuery)}`}
-              className="text-link"
-              onClick={closeOverlay}
-            >
-              View results <ArrowIcon />
-            </Link>
-          ) : null}
-        </div>
-        {results.length ? (
+        )}
+        {!catalogAvailable ? (
+          <CatalogUnavailable inline />
+        ) : results.length ? (
           <div className={normalizedQuery ? "product-grid" : "product-rail"}>
             {results.slice(0, 8).map((product) => (
               <SearchProductCard key={product.id} product={product} />
@@ -207,12 +212,8 @@ export function SearchOverlay({
         ) : (
           <div className="empty-state">
             <div>
-              <h2>{catalogAvailable ? "No signal." : "Signal interrupted."}</h2>
-              <p>
-                {catalogAvailable
-                  ? "Try another phrase."
-                  : "The storefront catalog is temporarily unavailable."}
-              </p>
+              <h2>No signal.</h2>
+              <p>Try another phrase.</p>
             </div>
           </div>
         )}

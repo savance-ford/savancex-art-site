@@ -12,7 +12,7 @@ import { BagIcon, MenuIcon, SearchIcon } from "@/components/ui/Icons";
 export function SiteHeader() {
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false);
   const megaMenuTriggerRef = useRef<HTMLButtonElement>(null);
-  const { cartCount, openCartDrawer } = useCart();
+  const { cartCount, catalogAvailable, openCartDrawer } = useCart();
   const {
     openSearchOverlay,
     openMobileNavigation,
@@ -108,7 +108,7 @@ export function SiteHeader() {
               aria-label="Open cart"
               onClick={handleOpenCartDrawer}
             >
-              Cart <span className="cart-count" data-cart-count>{cartCount}</span>
+              Cart <span className="cart-count" data-cart-count>{catalogAvailable ? cartCount : "–"}</span>
             </button>
             <button
               type="button"
@@ -127,7 +127,7 @@ export function SiteHeader() {
               onClick={handleOpenCartDrawer}
             >
               <BagIcon />
-              <span className="cart-count" data-cart-count>{cartCount}</span>
+              <span className="cart-count" data-cart-count>{catalogAvailable ? cartCount : "–"}</span>
             </button>
           </div>
         </div>

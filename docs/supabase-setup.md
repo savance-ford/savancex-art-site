@@ -1,8 +1,8 @@
 # Supabase database setup
 
-This phase adds the SAVANCEX commerce schema and typed Supabase clients. The
-storefront still reads from the existing local catalog; no rendering or cart
-behavior is connected to Supabase yet.
+The storefront reads the synchronized Supabase catalog through the public
+client. See [catalog diagnostics](catalog-diagnostics.md) for checks and outage
+recovery.
 
 ## 1. Create the project
 
@@ -54,12 +54,13 @@ products and active variants. Product images and product features are publicly
 readable. No browser/public role can insert, update, or delete commerce data.
 `printful_sync_runs` has no public read policy.
 
-Future administrative synchronization will use the server-only secret key. Do
+Administrative synchronization uses the server-only secret key. Do
 not store the Printful token or any other credential in a table's `metadata`
 column.
 
 ## 5. Current catalog status
 
-Applying this migration does not activate the database catalog. The existing
-`LocalCatalogProvider` and `data/products.ts` remain the storefront's active
-catalog until a later integration phase explicitly switches providers.
+Apply the remaining migrations in order when setting up a new environment.
+Use the protected catalog diagnostics to verify the synchronized products and
+variants. The local reference catalog is available only with the explicit
+non-production fallback.

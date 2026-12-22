@@ -3,15 +3,10 @@ import "server-only";
 import { cache } from "react";
 
 import { collections } from "@/data/collections";
+import { CatalogUnavailableError } from "@/lib/commerce/catalog-errors";
 import { catalogProvider } from "@/lib/commerce/catalog-provider";
-import type {
-  CatalogProduct,
-  CommerceVariant,
-} from "@/lib/commerce/types";
-import type {
-  ProductCategory,
-  ProductCollection,
-} from "@/types/commerce";
+import type { CatalogProduct, CommerceVariant } from "@/lib/commerce/types";
+import type { ProductCategory, ProductCollection } from "@/types/commerce";
 
 const CATEGORY_NAME_BY_SLUG = {
   "t-shirts": "T-Shirts",
@@ -21,41 +16,18 @@ const CATEGORY_NAME_BY_SLUG = {
 
 export type ProductCategorySlug = keyof typeof CATEGORY_NAME_BY_SLUG;
 
-const readCatalogProducts = cache(
-  async (): Promise<readonly CatalogProduct[]> => {
-    const products = await catalogProvider.listProducts();
-    const variants = await Promise.all(
-      products.map((product) => catalogProvider.getProductVariants(product.id)),
-    );
-
-    return Object.freeze(
-      products.map((product, index) =>
-        Object.freeze({
-          ...product,
-          variants: Object.freeze([...(variants[index] ?? [])]),
-        }),
-      ),
-    );
+// null means the read failed. A successful empty result is still a valid catalog.
+// Memoize this render only. The provider caches successful snapshots across requests.
+export const getStorefrontCatalog = cache(
+  async (): Promise<readonly CatalogProduct[] | null> => {
+    try {
+      return await catalogProvider.listProducts();
+    } catch (error) {
+      if (!(error instanceof CatalogUnavailableError)) throw error;
+      return null;
+    }
   },
 );
-
-export async function getAllProducts(): Promise<readonly CatalogProduct[]> {
-  return readCatalogProducts();
-}
-
-export async function getProductBySlug(
-  slug: string,
-): Promise<CatalogProduct | undefined> {
-  return (await readCatalogProducts()).find((product) => product.slug === slug);
-}
-
-export async function getProductsByCategory(
-  category: ProductCategory,
-): Promise<readonly CatalogProduct[]> {
-  return (await readCatalogProducts()).filter(
-    (product) => product.category === category,
-  );
-}
 
 export function getCollectionBySlug(
   slug: string,
@@ -63,19 +35,12 @@ export function getCollectionBySlug(
   return collections.find((collection) => collection.slug === slug);
 }
 
-export async function getProductsByCollection(
-  collectionName: ProductCollection["name"],
-): Promise<readonly CatalogProduct[]> {
-  return (await readCatalogProducts()).filter(
-    (product) => product.collection === collectionName,
-  );
-}
-
-export async function getRelatedProducts(
+export function getRelatedProducts(
+  catalog: readonly CatalogProduct[],
   product: CatalogProduct,
   limit: number,
-): Promise<readonly CatalogProduct[]> {
-  return (await readCatalogProducts())
+): readonly CatalogProduct[] {
+  return catalog
     .filter(
       (candidate) =>
         candidate.id !== product.id &&
@@ -83,22 +48,6 @@ export async function getRelatedProducts(
           candidate.collection === product.collection),
     )
     .slice(0, limit);
-}
-
-export async function getFeaturedProducts(): Promise<readonly CatalogProduct[]> {
-  return (await readCatalogProducts())
-    .filter((product) => product.featured)
-    .slice(0, 6);
-}
-
-export async function getCapsuleProducts(): Promise<readonly CatalogProduct[]> {
-  return (await readCatalogProducts())
-    .filter((product) => !product.featured)
-    .slice(0, 6);
-}
-
-export async function getCoreProducts(): Promise<readonly CatalogProduct[]> {
-  return readCatalogProducts();
 }
 
 export async function getProductVariants(
@@ -111,15 +60,11 @@ export async function getInventory(variantId: string): Promise<number | null> {
   return catalogProvider.getInventory(variantId);
 }
 
-export function isValidCategorySlug(
-  slug: string,
-): slug is ProductCategorySlug {
+export function isValidCategorySlug(slug: string): slug is ProductCategorySlug {
   return Object.hasOwn(CATEGORY_NAME_BY_SLUG, slug);
 }
 
-export function categorySlugToName(
-  slug: ProductCategorySlug,
-): ProductCategory;
+export function categorySlugToName(slug: ProductCategorySlug): ProductCategory;
 export function categorySlugToName(slug: string): ProductCategory | undefined;
 export function categorySlugToName(slug: string): ProductCategory | undefined {
   return isValidCategorySlug(slug) ? CATEGORY_NAME_BY_SLUG[slug] : undefined;

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { CATALOG_TIMEOUT_MS } from "@/lib/commerce/catalog-policy";
 import type { CreateOrderItemInput } from "@/lib/orders/types";
 import type { CheckoutRequestLine } from "@/lib/stripe/checkout-types";
 import { StripeMoneyError } from "@/lib/stripe/errors";
@@ -147,24 +148,35 @@ function authoritativeUnitAmount(variant: DatabaseProductVariant): number {
   }
 }
 
+function checkoutCatalogClient() {
+  try {
+    return getSupabaseAdminClient();
+  } catch {
+    throw new CheckoutCatalogUnavailableError("The catalog is temporarily unavailable.");
+  }
+}
+
 export async function resolveAuthoritativeCheckoutLines(
   requestedLines: readonly CheckoutRequestLine[],
 ): Promise<AuthoritativeCheckoutLine[]> {
-  const supabase = getSupabaseAdminClient();
+  const supabase = checkoutCatalogClient();
+  const signal = AbortSignal.timeout(CATALOG_TIMEOUT_MS);
   const variantIds = requestedLines.map((line) => line.variantId);
   const { data: variants, error: variantsError } = await supabase
     .from("product_variants")
     .select("*")
-    .in("storefront_variant_id", variantIds);
+    .in("storefront_variant_id", variantIds)
+    .abortSignal(signal)
+    .retry(false);
 
-  if (variantsError) {
+  if (variantsError || !Array.isArray(variants)) {
     throw new CheckoutCatalogUnavailableError(
       "The catalog is temporarily unavailable.",
     );
   }
 
   const variantsByStorefrontId = new Map(
-    (variants ?? []).map((variant) => [variant.storefront_variant_id, variant]),
+    variants.map((variant) => [variant.storefront_variant_id, variant]),
   );
   for (const requestedLine of requestedLines) {
     const variant = variantsByStorefrontId.get(requestedLine.variantId);
@@ -176,28 +188,40 @@ export async function resolveAuthoritativeCheckoutLines(
   }
 
   const productIds = [
-    ...new Set((variants ?? []).map((variant) => variant.product_id)),
+    ...new Set(variants.map((variant) => variant.product_id)),
   ];
   const [productsResponse, imagesResponse] = await Promise.all([
-    supabase.from("products").select("*").in("id", productIds),
+    supabase
+      .from("products")
+      .select("*")
+      .in("id", productIds)
+      .abortSignal(signal)
+      .retry(false),
     supabase
       .from("product_images")
       .select("*")
       .in("product_id", productIds)
       .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true }),
+      .order("created_at", { ascending: true })
+      .abortSignal(signal)
+      .retry(false),
   ]);
 
-  if (productsResponse.error || imagesResponse.error) {
+  if (
+    productsResponse.error ||
+    imagesResponse.error ||
+    !Array.isArray(productsResponse.data) ||
+    !Array.isArray(imagesResponse.data)
+  ) {
     throw new CheckoutCatalogUnavailableError(
       "The catalog is temporarily unavailable.",
     );
   }
 
   const productsById = new Map(
-    (productsResponse.data ?? []).map((product) => [product.id, product]),
+    productsResponse.data.map((product) => [product.id, product]),
   );
-  const images = imagesResponse.data ?? [];
+  const images = imagesResponse.data;
 
   return requestedLines.map((requestedLine) => {
     const variant = variantsByStorefrontId.get(requestedLine.variantId);

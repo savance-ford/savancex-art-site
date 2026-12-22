@@ -438,6 +438,9 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 .empty-state { min-height: 430px; display: grid; place-items: center; text-align: center; padding: 50px 20px; }
 .empty-state h2 { font-family: "Arial Black", Impact, sans-serif; font-size: clamp(38px, 6vw, 78px); line-height: .9; margin: 0 0 16px; text-transform: uppercase; }
 .empty-state p { color: var(--muted); }
+.catalog-unavailable h2 { font-size: clamp(22px, 6vw, 60px); overflow-wrap: anywhere; }
+.drawer .catalog-unavailable { min-height: 320px; padding: 30px 0; }
+.drawer .catalog-unavailable h2 { font-size: clamp(20px, 6vw, 28px); }
 
 .cart-page { padding: 60px 0 120px; }
 .cart-page__layout { display: grid; grid-template-columns: 1.25fr .75fr; gap: 70px; align-items: start; }
@@ -517,7 +520,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 .search-overlay.is-open { transform: none; }
 .search-overlay__head { min-height: 96px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
 .search-overlay__form { display: flex; align-items: center; gap: 18px; width: 100%; }
-.search-overlay__form input { flex: 1; border: 0; background: transparent; outline: 0; font-family: "Arial Black", Impact, sans-serif; font-size: clamp(30px, 6vw, 78px); text-transform: uppercase; letter-spacing: -.05em; }
+.search-overlay__form input { flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-family: "Arial Black", Impact, sans-serif; font-size: clamp(30px, 6vw, 78px); text-transform: uppercase; letter-spacing: -.05em; }
 .search-results { padding: 40px 0 80px; }
 
 .mobile-nav { position: fixed; z-index: 520; inset: 0; background: var(--paper); transform: translateX(-102%); transition: transform .3s cubic-bezier(.22,.7,.2,1); overflow: auto; }

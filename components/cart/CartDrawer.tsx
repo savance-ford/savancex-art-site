@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { CartLine } from "@/components/cart/CartLine";
 import { CartProgress } from "@/components/cart/CartProgress";
 import { getCartLineKey, useCart } from "@/components/cart/CartProvider";
@@ -45,7 +46,7 @@ export function CartDrawer() {
         inert={!isCartDrawerOpen}
       >
         <div className="drawer__head">
-          <h2>Your cart ({cartCount})</h2>
+          <h2>Your cart{catalogAvailable && <> ({cartCount})</>}</h2>
           <button
             ref={closeButtonRef}
             type="button"
@@ -58,8 +59,10 @@ export function CartDrawer() {
           </button>
         </div>
         <div className="drawer__body">
-          <CartProgress subtotal={subtotal} />
-          {lines.length ? (
+          {catalogAvailable && <CartProgress subtotal={subtotal} />}
+          {!catalogAvailable ? (
+            <CatalogUnavailable inline />
+          ) : lines.length ? (
             lines.map((line) => (
               <CartLine
                 key={getCartLineKey(line)}
@@ -69,16 +72,8 @@ export function CartDrawer() {
           ) : (
             <div className="empty-state" style={{ minHeight: 360 }}>
               <div>
-                <h2>
-                  {catalogAvailable
-                    ? "Your bag is empty."
-                    : "Signal interrupted."}
-                </h2>
-                <p>
-                  {catalogAvailable
-                    ? "Browse the latest signal."
-                    : "The storefront catalog is temporarily unavailable."}
-                </p>
+                <h2>Your bag is empty.</h2>
+                <p>Browse the latest signal.</p>
                 <Link href="/shop" className="btn" onClick={closeOverlay}>
                   Continue shopping
                 </Link>

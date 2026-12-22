@@ -7,8 +7,7 @@ import { StorefrontShell } from "@/components/layout/StorefrontShell";
 import { OverlayProvider } from "@/components/overlays/OverlayProvider";
 import { ToastProvider } from "@/components/overlays/ToastProvider";
 import { SearchOverlay } from "@/components/search/SearchOverlay";
-import { getAllProducts } from "@/lib/commerce/catalog";
-import type { CatalogProduct } from "@/lib/commerce/types";
+import { getStorefrontCatalog } from "@/lib/commerce/catalog";
 import "./globals.css";
 
 const SITE_URL = "https://savancex.art";
@@ -67,21 +66,16 @@ export const viewport: Viewport = {
   themeColor: "#0a0a0a",
 };
 
-async function getShellCatalog(): Promise<{
-  catalog: readonly CatalogProduct[];
-  catalogAvailable: boolean;
-}> {
-  try {
-    return { catalog: await getAllProducts(), catalogAvailable: true };
-  } catch {
-    return { catalog: [], catalogAvailable: false };
-  }
-}
+// Render from the cached snapshot at request time. A cold outage must never
+// bake an unavailable cart or search overlay into a static page.
+export const revalidate = 0;
 
 export default async function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const { catalog, catalogAvailable } = await getShellCatalog();
+  const snapshot = await getStorefrontCatalog();
+  const catalogAvailable = snapshot !== null;
+  const catalog = snapshot ?? [];
 
   return (
     <html lang="en">
